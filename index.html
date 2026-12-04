@@ -1,1 +1,69 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101019"><title>Nova AI — Minecraft Sunucu Ajanı</title><link rel="stylesheet" href="ai.css"></head><body><div class="layout"><aside class="rail"><div class="logo">✦</div><button class="rail-btn active" title="Sohbet">▤</button><button class="rail-btn" id="connection-open" title="Bağlantı">⌁</button><div class="rail-bottom">N</div></aside><main class="app"><header><div><span class="overline">MINECRAFT SERVER AGENT</span><h1>Nova <span>AI</span></h1></div><div class="connection"><span class="dot" id="connection-dot"></span><span id="connection-label">Agent bağlı değil</span><button id="settings-open" class="icon-btn" title="Bağlantı ayarları">⚙</button></div></header><section class="chat" id="chat" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Sunucunu sen anlat.<br><span>İşini Nova’ya bırak.</span></h2><p>Sunucu yönetimi için AI ajan arayüzü. Güvenli backend bağlandığında mevcut sunucunda işlem yapabilir.</p><div class="suggestions"><button data-prompt="Sunucunun durumunu kontrol et">Sunucu durumunu kontrol et <b>↗</b></button><button data-prompt="Paper sunucum için performans ayarlarını incele">Performans ayarlarını incele <b>↗</b></button><button data-prompt="Konsoldaki son hataları analiz et">Son hataları analiz et <b>↗</b></button></div></div></section><form class="composer" id="chat-form"><textarea id="message" rows="1" placeholder="Sunucunda ne yapmamı istiyorsun?" aria-label="Mesaj" required></textarea><div class="composer-bottom"><span><span class="mini-dot"></span> Agent / Minecraft</span><button id="send" type="submit" aria-label="Gönder">↑</button></div></form><p class="disclaimer">Nova AI yalnızca yapılandırılmış sunucu bağlantısı üzerinden işlem yapar. Kritik işlemler için onay isteyebilir.</p></main></div><dialog id="settings"><form method="dialog" class="settings"><button class="close" aria-label="Kapat">×</button><span class="overline">AGENT SETUP</span><h2>Sunucu bağlantısı</h2><p>GitHub Pages statik arayüzdür. Gizli anahtarları tarayıcıya veya herkese açık depoya koyma; backend ortam değişkenlerinde tut.</p><label>Agent API adresi<input id="api-url" placeholder="https://senin-backend-adresin/api/chat"></label><div class="settings-actions"><button class="secondary" value="cancel">Vazgeç</button><button id="save-settings" class="primary" value="default">Kaydet</button></div><small>Adres bu tarayıcı oturumunda saklanır.</small></form></dialog><script src="ai.js"></script></body></html>
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101019">
+  <title>Nova AI — Minecraft Sunucu Asistanı</title>
+  <link rel="stylesheet" href="ai.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="rail">
+      <div class="logo">✦</div>
+      <button class="rail-btn active" title="Sohbet">▤</button>
+      <button class="rail-btn" id="connection-open" title="Bağlantı">⌁</button>
+      <div class="rail-bottom">N</div>
+    </aside>
+    <main class="app">
+      <header>
+        <div>
+          <span class="overline">MINECRAFT SERVER ASSISTANT</span>
+          <h1>Nova <span>AI</span></h1>
+        </div>
+        <div class="connection">
+          <span class="dot" id="connection-dot"></span>
+          <span id="connection-label">Supabase'e bağlanıyor…</span>
+          <button id="settings-open" class="icon-btn" title="Bağlantı bilgileri">⚙</button>
+        </div>
+      </header>
+      <section class="chat" id="chat" aria-live="polite">
+        <div class="welcome" id="welcome">
+          <div class="welcome-mark">✦</div>
+          <h2>Sunucunu sen anlat.<br><span>Birlikte çözelim.</span></h2>
+          <p>Gemini destekli Minecraft sunucu asistanı. Sunucu konsolu ve canlı kontrol bağlantısı henüz eklenmedi; Nova şu anda sohbet eder ve öneri verir.</p>
+          <div class="suggestions">
+            <button data-prompt="Paper ve Vanilla arasındaki farkları anlat.">Paper ve Vanilla farkları <b>↗</b></button>
+            <button data-prompt="Minecraft sunucum için güvenli performans ayarları öner.">Performans ayarlarını incele <b>↗</b></button>
+            <button data-prompt="Konsol hata kayıtlarını nasıl yorumlayacağımı anlat.">Konsol hatalarını anlamama yardım et <b>↗</b></button>
+          </div>
+        </div>
+      </section>
+      <form class="composer" id="chat-form">
+        <textarea id="message" rows="1" placeholder="Minecraft sunucun hakkında ne öğrenmek istiyorsun?" aria-label="Mesaj" required></textarea>
+        <div class="composer-bottom">
+          <span><span class="mini-dot"></span> Gemini / Supabase</span>
+          <button id="send" type="submit" aria-label="Gönder">↑</button>
+        </div>
+      </form>
+      <p class="disclaimer">Bu sürüm sohbet ve öneri sağlar; sunucuda işlem yaptığını iddia etmez. Canlı sunucu bağlantısı ayrıca kurulacak.</p>
+    </main>
+  </div>
+
+  <dialog id="settings">
+    <form method="dialog" class="settings">
+      <button class="close" aria-label="Kapat">×</button>
+      <span class="overline">SUPABASE + GEMINI</span>
+      <h2>Bağlantı ayarları</h2>
+      <p>Gemini anahtarını yalnızca Supabase projenin Edge Function Secrets bölümüne ekle. GitHub'a veya bu sayfaya yazma.</p>
+      <p><strong>Secret adı:</strong> <code>GEMINI_API_KEY</code></p>
+      <p><strong>Supabase yolu:</strong> Project → Edge Functions → Secrets → Add new secret.</p>
+      <p>Anonim oturum açma kapalıysa Authentication → Sign In / Providers bölümünden Anonymous Sign-Ins özelliğini aç.</p>
+      <div class="settings-actions">
+        <button class="primary" value="close">Tamam</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="ai.js"></script>
+</body>
+</html>
