@@ -15,6 +15,14 @@ const authSignout = document.querySelector("#auth-signout");
 const profileEmail = document.querySelector("#profile-email");
 const createServer = document.querySelector("#create-server");
 const hint = document.querySelector("#quick-hint");
+const createOverlay = document.querySelector("#server-create-overlay");
+const createForm = document.querySelector("#server-create-form");
+const createMessage = document.querySelector("#server-create-message");
+const createSubmit = document.querySelector("#server-create-submit");
+function openCreateModal() { createMessage.textContent = ""; createOverlay.hidden = false; }
+function closeCreateModal() { createOverlay.hidden = true; }
+document.querySelector("#server-create-close")?.addEventListener("click", closeCreateModal);
+createOverlay?.addEventListener("click", e => { if (e.target === createOverlay) closeCreateModal(); });
 let authMode = "login";
 let currentUser = null;
 
@@ -77,7 +85,7 @@ async function loadUserServers() {
     return;
   }
   const { data, error } = await supabase.from("game_servers")
-    .select("id,server_name,game_type,status,server_address,created_at")
+    .select("id,server_name,game_type,status,server_address,software,minecraft_version,memory_mb,created_at")
     .order("created_at", { ascending: false });
   if (error) {
     hint.textContent = "Sunucu kayıtları yüklenemedi: " + error.message;
@@ -96,7 +104,7 @@ async function loadUserServers() {
     const name = document.createElement("b");
     name.textContent = server.server_name;
     const meta = document.createElement("small");
-    meta.textContent = server.game_type.toUpperCase() + " · " + (server.server_address || "Adres henüz yok");
+    meta.textContent = (server.software || "paper").toUpperCase() + " · Minecraft " + (server.minecraft_version || "—") + " · " + ((server.memory_mb || 2048) / 1024) + " GB RAM · " + (server.server_address || "Adres henüz yok");
     info.append(name, meta);
     const state = document.createElement("span");
     state.textContent = server.status === "running" ? "Çalışıyor" : server.status === "created" ? "Kaydedildi" : server.status;
@@ -105,26 +113,39 @@ async function loadUserServers() {
   });
   const anchor = panel.querySelector(".demo-note");
   anchor?.after(list);
+  const serverCount = document.querySelector(".stats-grid .stat-card > strong");
+  if (serverCount) serverCount.textContent = String(data.length).padStart(2, "0");
   if (data.length === 0) hint.textContent = "Hesabında henüz sunucu kaydı yok. “Sunucu kaydı oluştur” ile ilk kaydını ekleyebilirsin.";
 }
 
 createServer?.addEventListener("click", async () => {
   if (!currentUser) { showAuth("signup"); return; }
-  createServer.disabled = true;
-  hint.textContent = "Sunucu kaydı oluşturuluyor…";
-  const { error } = await supabase.from("game_servers").insert({
+  openCreateModal();
+});
+createForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!currentUser) { closeCreateModal(); showAuth("login"); return; }
+  createSubmit.disabled = true;
+  createMessage.textContent = "Sunucu ayarları kaydediliyor…";
+  const payload = {
     user_id: currentUser.id,
-    server_name: "Minecraft Sunucum",
+    server_name: document.querySelector("#server-name-input").value.trim(),
     game_type: "minecraft",
+    software: document.querySelector("#server-software").value,
+    minecraft_version: document.querySelector("#server-version").value,
+    memory_mb: Number(document.querySelector("#server-memory").value),
     status: "created"
-  });
-  createServer.disabled = false;
+  };
+  const { error } = await supabase.from("game_servers").insert(payload);
+  createSubmit.disabled = false;
   if (error) {
-    hint.textContent = "Kayıt oluşturulamadı: " + error.message;
+    createMessage.textContent = "Kaydedilemedi: " + error.message;
     return;
   }
-  hint.textContent = "Sunucu kaydın hesabına eklendi. Gerçek oyun sunucusu altyapısı sonraki bağlantı aşamasında.";
+  createMessage.textContent = "Ayarlar kaydedildi. Barındırma sağlayıcısı bağlandığında bu ayarlarla gerçek sunucu oluşturulabilir.";
+  hint.textContent = "Yapılandırma kaydedildi; gerçek oyun makinesi henüz oluşturulmadı.";
   await loadUserServers();
+  window.setTimeout(closeCreateModal, 1000);
 });
 
 function updateAuthUI(user) {
