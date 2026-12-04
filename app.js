@@ -1,196 +1,158 @@
-// NovaHost frontend + Supabase Auth / user-owned server records.
-const SUPABASE_URL = "https://pmhvieljthccnxgniqpy.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Zq6O-6DhBpiUl6xDBCbxag_NvuUGLPS";
-const supabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+(() => {
+"use strict";
+const $ = (selector) => document.querySelector(selector);
+const hint = $("#quick-hint");
+const note = $("#note");
+const supabaseUrl = "https://pmhvieljthccnxgniqpy.supabase.co";
+const supabaseKey = "sb_publishable_Zq6O-6DhBpiUl6xDBCbxag_NvuUGLPS";
+const client = window.supabase?.createClient ? window.supabase.createClient(supabaseUrl, supabaseKey) : null;
+let user = null;
+let mode = "login";
 
-const authOverlay = document.querySelector("#auth-overlay");
-const authForm = document.querySelector("#auth-form");
-const authMessage = document.querySelector("#auth-message");
-const authSubmit = document.querySelector("#auth-submit");
-const loginTab = document.querySelector("#mode-login");
-const signupTab = document.querySelector("#mode-signup");
-const authTitle = document.querySelector("#auth-title");
-const authOpen = document.querySelector("#auth-open");
-const authSignout = document.querySelector("#auth-signout");
-const profileEmail = document.querySelector("#profile-email");
-const createServer = document.querySelector("#create-server");
-const hint = document.querySelector("#quick-hint");
-const createOverlay = document.querySelector("#server-create-overlay");
-const createForm = document.querySelector("#server-create-form");
-const createMessage = document.querySelector("#server-create-message");
-const createSubmit = document.querySelector("#server-create-submit");
-const connectionMessage = "Bağlantı servisi yüklenemedi. Sayfayı yenile veya CDN bağlantını kontrol et.";
-function openCreateModal() { createMessage.textContent = ""; createOverlay.hidden = false; }
-function closeCreateModal() { createOverlay.hidden = true; }
-document.querySelector("#server-create-close")?.addEventListener("click", closeCreateModal);
-createOverlay?.addEventListener("click", e => { if (e.target === createOverlay) closeCreateModal(); });
-let authMode = "login";
-let currentUser = null;
-
-function showAuth(mode = "login") {
-  setAuthMode(mode);
-  authMessage.textContent = "";
-  authOverlay.hidden = false;
+function say(message) {
+  if (hint) hint.textContent = message;
+  if (note) note.textContent = message;
 }
-function hideAuth() { authOverlay.hidden = true; }
-function setAuthMode(mode) {
-  authMode = mode;
-  loginTab.classList.toggle("selected", mode === "login");
-  signupTab.classList.toggle("selected", mode === "signup");
-  authTitle.textContent = mode === "login" ? "Paneline giriş yap" : "Ücretsiz hesap oluştur";
-  authSubmit.textContent = mode === "login" ? "Giriş yap" : "Hesap oluştur";
-  document.querySelector("#auth-password").autocomplete = mode === "login" ? "current-password" : "new-password";
+function showModal(id) {
+  const el = $(id);
+  if (el) el.hidden = false;
 }
-authOpen?.addEventListener("click", () => showAuth(currentUser ? "login" : "login"));
-authSignout?.addEventListener("click", async () => {
-  if (!supabase) { showAuth("login"); return; }\n  const { error } = await supabase.auth.signOut();
-  if (error) alert("Çıkış yapılamadı: " + error.message);
-});
-document.querySelector("#auth-close")?.addEventListener("click", hideAuth);
-authOverlay?.addEventListener("click", event => { if (event.target === authOverlay) hideAuth(); });
-loginTab?.addEventListener("click", () => setAuthMode("login"));
-signupTab?.addEventListener("click", () => setAuthMode("signup"));
-
-authForm?.addEventListener("submit", async event => {
-  event.preventDefault();
-  const email = document.querySelector("#auth-email").value.trim();
-  const password = document.querySelector("#auth-password").value;
-  authSubmit.disabled = true;
-  authMessage.textContent = authMode === "login" ? "Giriş yapılıyor…" : "Hesap oluşturuluyor…";
-  try {
-    if (authMode === "signup") {
-      const { data, error } = await supabase.auth.signUp({ email, password });
-      if (error) throw error;
-      if (data.session) {
-        authMessage.textContent = "Hesabın oluşturuldu!";
-      } else {
-        authMessage.textContent = "Kayıt oluşturuldu. E-postana doğrulama bağlantısı geldiyse onaylayıp giriş yap.";
-      }
-    } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      authMessage.textContent = "Giriş başarılı.";
-      hideAuth();
-    }
-  } catch (error) {
-    authMessage.textContent = error.message || "İşlem başarısız oldu.";
-  } finally {
-    authSubmit.disabled = false;
-  }
-});
-
-async function loadUserServers() {
-  const holder = document.querySelector("#user-server-list");
-  if (!currentUser) {
-    if (holder) holder.innerHTML = "";
-    return;
-  }
-  const { data, error } = await supabase.from("game_servers")
+function hideModal(id) {
+  const el = $(id);
+  if (el) el.hidden = true;
+}
+function authMode(next) {
+  mode = next;
+  $("#mode-login")?.classList.toggle("selected", next === "login");
+  $("#mode-signup")?.classList.toggle("selected", next === "signup");
+  if ($("#auth-title")) $("#auth-title").textContent = next === "login" ? "Paneline giriş yap" : "Ücretsiz hesap oluştur";
+  if ($("#auth-submit")) $("#auth-submit").textContent = next === "login" ? "Giriş yap" : "Hesap oluştur";
+}
+function updateUser(next) {
+  user = next || null;
+  if ($("#profile-email")) $("#profile-email").textContent = user?.email || "Oturum açılmadı";
+  if ($("#auth-open")) $("#auth-open").hidden = !!user;
+  if ($("#auth-signout")) $("#auth-signout").hidden = !user;
+  if ($("#create-server")) $("#create-server").textContent = user ? "＋ Sunucu kaydı oluştur" : "＋ Giriş yap ve sunucu oluştur";
+  loadServers();
+}
+async function loadServers() {
+  const old = $("#user-server-list");
+  if (old) old.remove();
+  if (!client || !user) return;
+  const { data, error } = await client.from("game_servers")
     .select("id,server_name,game_type,status,server_address,software,minecraft_version,memory_mb,created_at")
     .order("created_at", { ascending: false });
-  if (error) {
-    hint.textContent = "Sunucu kayıtları yüklenemedi: " + error.message;
-    return;
-  }
-  if (holder) holder.remove();
+  if (error) { say("Kayıtları yüklerken hata: " + error.message); return; }
   const list = document.createElement("div");
   list.id = "user-server-list";
-  list.style.marginTop = "15px";
-  const panel = document.querySelector(".server-panel");
-  if (!panel) return;
-  data.forEach(server => {
+  list.style.marginTop = "14px";
+  (data || []).forEach(server => {
     const row = document.createElement("div");
     row.className = "user-server-row";
     const info = document.createElement("div");
-    const name = document.createElement("b");
-    name.textContent = server.server_name;
-    const meta = document.createElement("small");
-    meta.textContent = (server.software || "paper").toUpperCase() + " · Minecraft " + (server.minecraft_version || "—") + " · " + ((server.memory_mb || 2048) / 1024) + " GB RAM · " + (server.server_address || "Adres henüz yok");
-    info.append(name, meta);
-    const state = document.createElement("span");
-    state.textContent = server.status === "running" ? "Çalışıyor" : server.status === "created" ? "Kaydedildi" : server.status;
-    row.append(info, state);
-    list.append(row);
+    const title = document.createElement("b");
+    title.textContent = server.server_name;
+    const details = document.createElement("small");
+    details.textContent = (server.software || "paper").toUpperCase() + " • MC " + (server.minecraft_version || "—") + " • " + ((server.memory_mb || 2048) / 1024) + " GB • " + (server.server_address || "Adres atanmadı");
+    const status = document.createElement("span");
+    status.textContent = server.status === "created" ? "Ayar kaydedildi" : server.status;
+    info.append(title, details); row.append(info, status); list.append(row);
   });
-  const anchor = panel.querySelector(".demo-note");
-  anchor?.after(list);
-  const serverCount = document.querySelector(".stats-grid .stat-card > strong");
-  if (serverCount) serverCount.textContent = String(data.length).padStart(2, "0");
-  if (data.length === 0) hint.textContent = "Hesabında henüz sunucu kaydı yok. “Sunucu kaydı oluştur” ile ilk kaydını ekleyebilirsin.";
+  $(".server-panel .demo-note")?.after(list);
+  const count = $(".stats-grid .stat-card > strong");
+  if (count) count.textContent = String((data || []).length).padStart(2, "0");
+  if (!data?.length) say("Henüz sunucu kaydın yok. Sunucu oluştur düğmesiyle ayarlarını ekle.");
 }
-
-createServer?.addEventListener("click", async () => {
-  if (!currentUser) { showAuth("signup"); return; }\n  if (!supabase) { hint.textContent = connectionMessage; return; }
-  openCreateModal();
+$("#auth-open")?.addEventListener("click", () => { authMode("login"); showModal("#auth-overlay"); });
+$("#auth-close")?.addEventListener("click", () => hideModal("#auth-overlay"));
+$("#mode-login")?.addEventListener("click", () => authMode("login"));
+$("#mode-signup")?.addEventListener("click", () => authMode("signup"));
+$("#auth-overlay")?.addEventListener("click", e => { if (e.target.id === "auth-overlay") hideModal("#auth-overlay"); });
+$("#auth-signout")?.addEventListener("click", async () => {
+  if (!client) return say("Supabase SDK bağlantısı yüklenmedi; internet bağlantını kontrol et.");
+  const { error } = await client.auth.signOut();
+  if (error) say("Çıkış hatası: " + error.message);
 });
-createForm?.addEventListener("submit", async event => {
-  event.preventDefault();
-  if (!currentUser) { closeCreateModal(); showAuth("login"); return; }\n  if (!supabase) { createMessage.textContent = connectionMessage; return; }
-  createSubmit.disabled = true;
-  createMessage.textContent = "Sunucu ayarları kaydediliyor…";
-  const payload = {
-    user_id: currentUser.id,
-    server_name: document.querySelector("#server-name-input").value.trim(),
+$("#auth-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!client) return $("#auth-message").textContent = "Supabase SDK yüklenemedi. Sayfayı Ctrl+F5 ile yenile.";
+  const email = $("#auth-email").value.trim();
+  const password = $("#auth-password").value;
+  const submit = $("#auth-submit");
+  submit.disabled = true;
+  $("#auth-message").textContent = "İşleniyor…";
+  try {
+    const result = mode === "signup"
+      ? await client.auth.signUp({ email, password })
+      : await client.auth.signInWithPassword({ email, password });
+    if (result.error) throw result.error;
+    if (mode === "signup" && !result.data.session) {
+      $("#auth-message").textContent = "Kayıt oluşturuldu. E-posta doğrulaması açıksa gelen kutunu kontrol et.";
+    } else {
+      $("#auth-message").textContent = "Başarılı!";
+      hideModal("#auth-overlay");
+    }
+  } catch (err) {
+    $("#auth-message").textContent = err.message || "Bir hata oluştu.";
+  } finally { submit.disabled = false; }
+});
+$("#create-server")?.addEventListener("click", () => {
+  if (!user) { authMode("signup"); showModal("#auth-overlay"); return; }
+  if (!client) return say("Supabase bağlantısı yüklenemedi.");
+  $("#server-create-message").textContent = "";
+  showModal("#server-create-overlay");
+});
+$("#server-create-close")?.addEventListener("click", () => hideModal("#server-create-overlay"));
+$("#server-create-overlay")?.addEventListener("click", e => { if (e.target.id === "server-create-overlay") hideModal("#server-create-overlay"); });
+$("#server-create-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!user || !client) return $("#server-create-message").textContent = "Önce giriş yap ve bağlantıyı kontrol et.";
+  const button = $("#server-create-submit");
+  button.disabled = true;
+  const record = {
+    user_id: user.id,
+    server_name: $("#server-name-input").value.trim(),
     game_type: "minecraft",
-    software: document.querySelector("#server-software").value,
-    minecraft_version: document.querySelector("#server-version").value,
-    memory_mb: Number(document.querySelector("#server-memory").value),
+    software: $("#server-software").value,
+    minecraft_version: $("#server-version").value,
+    memory_mb: Number($("#server-memory").value),
     status: "created"
   };
-  const { error } = await supabase.from("game_servers").insert(payload);
-  createSubmit.disabled = false;
-  if (error) {
-    createMessage.textContent = "Kaydedilemedi: " + error.message;
-    return;
-  }
-  createMessage.textContent = "Ayarlar kaydedildi. Barındırma sağlayıcısı bağlandığında bu ayarlarla gerçek sunucu oluşturulabilir.";
-  hint.textContent = "Yapılandırma kaydedildi; gerçek oyun makinesi henüz oluşturulmadı.";
-  await loadUserServers();
-  window.setTimeout(closeCreateModal, 1000);
+  try {
+    const { error } = await client.from("game_servers").insert(record);
+    if (error) throw error;
+    $("#server-create-message").textContent = "Ayarların kaydedildi. Bu henüz gerçek oyun makinesi oluşturmaz.";
+    say("Minecraft ayarları hesabına kaydedildi. Gerçek sunucu için oyun barındırma backend'i gerekiyor.");
+    await loadServers();
+    window.setTimeout(() => hideModal("#server-create-overlay"), 1400);
+  } catch (err) {
+    $("#server-create-message").textContent = "Kayıt hatası: " + err.message;
+  } finally { button.disabled = false; }
 });
 
-function updateAuthUI(user) {
-  currentUser = user || null;
-  if (profileEmail) profileEmail.textContent = user ? user.email : "Oturum açılmadı";
-  if (authOpen) authOpen.hidden = !!user;
-  if (authSignout) authSignout.hidden = !user;
-  if (createServer) createServer.textContent = user ? "＋ Sunucu kaydı oluştur" : "＋ Giriş yap ve sunucu oluştur";
-  loadUserServers();
-}
-supabase.auth.getSession().then(({ data }) => updateAuthUI(data.session?.user));
-supabase.auth.onAuthStateChange((_event, session) => updateAuthUI(session?.user));
-
-// Demo server controls are deliberately not presented as real hosting controls.
-const state = document.querySelector("#state");
-const metricStatus = document.querySelector("#metric-status");
-const metricTag = document.querySelector("#metric-tag");
-const note = document.querySelector("#note");
-const start = document.querySelector("#start");
-const stop = document.querySelector("#stop");
-const restart = document.querySelector("#restart");
-const copy = document.querySelector("#copy-address");
-let demoRunning = false;
-function renderDemo(next) {
-  demoRunning = next;
-  if (state) {
-    state.innerHTML = next ? "<i style='background:#6bd8b3'></i> Demo: Açık" : "<i></i> Kapalı";
-    state.style.color = next ? "#91e5c1" : "#f0c47a";
-  }
-  if (metricStatus) metricStatus.textContent = next ? "Demo açık" : "Kapalı";
-  if (metricTag) {
-    metricTag.textContent = next ? "Demo durumu" : "Çevrimdışı";
-    metricTag.className = "tag " + (next ? "neutral" : "off");
-  }
-  if (start) start.disabled = next;
-  if (stop) stop.disabled = !next;
-  if (restart) restart.disabled = !next;
-  if (note) note.textContent = "Demo modu: Bu düğme gerçek Minecraft sunucusunu başlatmaz. Sağlam bir sunucu sağlayıcısı/backend bağlantısı henüz kurulmadı.";
-}
-start?.addEventListener("click", () => renderDemo(true));
-stop?.addEventListener("click", () => renderDemo(false));
-restart?.addEventListener("click", () => { renderDemo(false); renderDemo(true); });
-copy?.addEventListener("click", () => { hint.textContent = "Henüz gerçek sunucu adresi atanmadı."; });
-["open-console","open-files","open-settings"].forEach(id => document.getElementById(id)?.addEventListener("click", () => {
-  hint.textContent = "Bu bölüm, gerçek sunucu altyapısı bağlandığında etkinleşecek.";
+// Her kontrol tıklanabilir; henüz bağlı olmayan işlemler durumu açıkça bildirir.
+$("#start")?.addEventListener("click", () => say("Sunucu başlatılamıyor: henüz Minecraft host/backend bağlı değil. Ayarların korunuyor."));
+$("#stop")?.addEventListener("click", () => say("Durdurma işlemi için önce gerçek sunucu sağlayıcısı bağlanmalı."));
+$("#restart")?.addEventListener("click", () => say("Yeniden başlatma işlemi için gerçek sunucu sağlayıcısı bağlanmalı."));
+$("#copy-address")?.addEventListener("click", async () => {
+  const address = $("#address")?.textContent?.trim();
+  if (!address || address === "Henüz atanmadı") return say("Gerçek sunucu adresi henüz atanmadı.");
+  try { await navigator.clipboard.writeText(address); say("Sunucu adresi kopyalandı."); }
+  catch { say("Adres kopyalanamadı; adresi seçip kopyalayabilirsin."); }
+});
+$("#open-console")?.addEventListener("click", () => say("Konsol, oyun makinesi ve güvenli komut API'si bağlandığında açılacak."));
+$("#open-files")?.addEventListener("click", () => say("Dosya yöneticisi, gerçek sunucu depolaması bağlandığında açılacak."));
+$("#open-settings")?.addEventListener("click", () => { showModal("#server-create-overlay"); say("Sunucu ayarlarını buradan düzenleyebilirsin."); });
+document.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener("click", e => {
+  const target = $(link.getAttribute("href"));
+  if (target) { e.preventDefault(); target.scrollIntoView({ behavior: "smooth", block: "start" }); }
 }));
-renderDemo(false);
+if (client) {
+  client.auth.getSession().then(({ data }) => updateUser(data.session?.user)).catch(() => updateUser(null));
+  client.auth.onAuthStateChange((_event, session) => updateUser(session?.user));
+} else {
+  updateUser(null);
+  say("Supabase kitaplığı/CDN yüklenemedi. İnternet bağlantısını kontrol edip Ctrl+F5 yap.");
+}
+})();
