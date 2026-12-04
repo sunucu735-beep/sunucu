@@ -6,6 +6,9 @@ const send = $("#send");
 const dialog = $("#settings");
 const dot = $("#connection-dot");
 const label = $("#connection-label");
+const serverState = $("#server-state");
+const serverOutput = $("#server-output");
+const refreshServers = $("#refresh-servers");
 
 const SUPABASE_URL = "https://pmhvieljthccnxgniqpy.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Zq6O-6DhBpiUl6xDBCbxag_NvuUGLPS";
@@ -60,17 +63,15 @@ async function getSupabase() {
   return supabaseClient;
 }
 
-async function initialize() {
-  setStatus("Supabase'e bağlanıyor…");
+async function loadServers() {
+  serverState.textContent = "Sunucu listesi yükleniyor…";
+  serverOutput.textContent = "mcfreehost API yanıtı bekleniyor.";
+  refreshServers.disabled = true;
   try {
     const client = await getSupabase();
-    setStatus("Supabase oturumu hazır; hosting kontrol ediliyor…", true);
-
-    // Safe read-only connection check; it does not change the server.
     const { data, error } = await client.functions.invoke("mcfreehost-bridge", {
       body: { action: "servers_list" }
     });
-
     if (error) {
       let detail = error.message || "Hosting API isteği başarısız.";
       try {
@@ -80,18 +81,35 @@ async function initialize() {
       throw new Error(detail);
     }
     if (data?.error) throw new Error(data.error);
-
-    message("mcfreehost API bağlantısı başarılı. Sunucu yanıtı:\\n" +
-      JSON.stringify(data?.result ?? data, null, 2), "agent");
+    const result = data?.result ?? data;
+    serverOutput.textContent = JSON.stringify(result, null, 2);
+    serverState.textContent = "Hosting API bağlantısı başarılı • Liste güncellendi";
     setStatus("Hosting API bağlı", true);
   } catch (error) {
+    serverState.textContent = "Bağlantı kurulamadı";
+    serverOutput.textContent = error.message || "Bilinmeyen bağlantı hatası.";
+    setStatus("Hosting bağlantı hatası");
+    console.error("Nova hosting check:", error);
+  } finally {
+    refreshServers.disabled = false;
+  }
+}
+
+async function initialize() {
+  setStatus("Supabase'e bağlanıyor…");
+  try {
+    await getSupabase();
+    setStatus("Supabase oturumu hazır", true);
+    await loadServers();
+  } catch (error) {
+    serverState.textContent = "Supabase bağlantısı kurulamadı";
+    serverOutput.textContent = error.message || "Bilinmeyen bağlantı hatası.";
     setStatus("Bağlantı kontrolü başarısız");
-    message("Hosting bağlantı testi başarısız: " + (error.message || "Bilinmeyen hata"), "agent", true);
-    console.error("Nova connection check:", error);
   }
 }
 
 $("#settings-open").onclick = () => dialog.showModal();
+refreshServers.addEventListener("click", loadServers);
 $("#connection-open").onclick = () => dialog.showModal();
 
 document.querySelectorAll("[data-prompt]").forEach((button) => {
