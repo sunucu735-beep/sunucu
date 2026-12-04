@@ -1,7 +1,7 @@
 // NovaHost frontend + Supabase Auth / user-owned server records.
 const SUPABASE_URL = "https://pmhvieljthccnxgniqpy.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Zq6O-6DhBpiUl6xDBCbxag_NvuUGLPS";
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const supabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 const authOverlay = document.querySelector("#auth-overlay");
 const authForm = document.querySelector("#auth-form");
@@ -19,6 +19,7 @@ const createOverlay = document.querySelector("#server-create-overlay");
 const createForm = document.querySelector("#server-create-form");
 const createMessage = document.querySelector("#server-create-message");
 const createSubmit = document.querySelector("#server-create-submit");
+const connectionMessage = "Bağlantı servisi yüklenemedi. Sayfayı yenile veya CDN bağlantını kontrol et.";
 function openCreateModal() { createMessage.textContent = ""; createOverlay.hidden = false; }
 function closeCreateModal() { createOverlay.hidden = true; }
 document.querySelector("#server-create-close")?.addEventListener("click", closeCreateModal);
@@ -42,7 +43,7 @@ function setAuthMode(mode) {
 }
 authOpen?.addEventListener("click", () => showAuth(currentUser ? "login" : "login"));
 authSignout?.addEventListener("click", async () => {
-  const { error } = await supabase.auth.signOut();
+  if (!supabase) { showAuth("login"); return; }\n  const { error } = await supabase.auth.signOut();
   if (error) alert("Çıkış yapılamadı: " + error.message);
 });
 document.querySelector("#auth-close")?.addEventListener("click", hideAuth);
@@ -119,12 +120,12 @@ async function loadUserServers() {
 }
 
 createServer?.addEventListener("click", async () => {
-  if (!currentUser) { showAuth("signup"); return; }
+  if (!currentUser) { showAuth("signup"); return; }\n  if (!supabase) { hint.textContent = connectionMessage; return; }
   openCreateModal();
 });
 createForm?.addEventListener("submit", async event => {
   event.preventDefault();
-  if (!currentUser) { closeCreateModal(); showAuth("login"); return; }
+  if (!currentUser) { closeCreateModal(); showAuth("login"); return; }\n  if (!supabase) { createMessage.textContent = connectionMessage; return; }
   createSubmit.disabled = true;
   createMessage.textContent = "Sunucu ayarları kaydediliyor…";
   const payload = {
