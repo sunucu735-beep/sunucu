@@ -1,1 +1,138 @@
-const $=s=>document.querySelector(s),chat=$('#chat'),form=$('#chat-form'),input=$('#message'),send=$('#send'),dialog=$('#settings'),urlInput=$('#api-url'),dot=$('#connection-dot'),label=$('#connection-label');let endpoint=sessionStorage.getItem('nova-agent-endpoint')||'';urlInput.value=endpoint;function status(){dot.classList.toggle('ready',!!endpoint);label.textContent=endpoint?'Backend adresi ayarlı':'Agent bağlı değil'}status();function message(t,who,err=false){$('#welcome')?.remove();let el=document.createElement('div');el.className='message '+who+(err?' error':'');if(who==='agent'){let x=document.createElement('span');x.className='label';x.textContent='NOVA AI';el.append(x)}el.append(document.createTextNode(t));chat.append(el);chat.scrollTop=chat.scrollHeight;return el}function openSettings(){urlInput.value=endpoint;dialog.showModal()}$('#settings-open').onclick=openSettings;$('#connection-open').onclick=openSettings;$('#save-settings').onclick=e=>{e.preventDefault();endpoint=urlInput.value.trim();if(endpoint&&!/^https?:\\/\\//i.test(endpoint)){message('Adres http:// veya https:// ile başlamalı.','agent',true);return}sessionStorage.setItem('nova-agent-endpoint',endpoint);status();dialog.close()};document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{input.value=b.dataset.prompt;input.focus()});input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px'});form.addEventListener('submit',async e=>{e.preventDefault();let text=input.value.trim();if(!text)return;input.value='';input.style.height='auto';message(text,'user');if(!endpoint){message('Gerçek AI için backend henüz bağlanmadı. ⚙ ayarından kendi güvenli /api/chat adresini ekle. API anahtarını bu sayfaya yazma; backend secret olarak sakla.','agent',true);return}send.disabled=true;let pending=message('İstek backend’e gönderiliyor…','agent');try{let r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})}),d=await r.json();if(!r.ok)throw Error(d.error||'Backend isteği başarısız');pending.remove();message(d.reply||d.message||'Backend boş yanıt verdi.','agent')}catch(err){pending.remove();message('Bağlantı hatası: '+err.message,'agent',true)}finally{send.disabled=false;input.focus()}});
+const $ = (selector) => document.querySelector(selector);
+const chat = $("#chat");
+const form = $("#chat-form");
+const input = $("#message");
+const send = $("#send");
+const dialog = $("#settings");
+const dot = $("#connection-dot");
+const label = $("#connection-label");
+
+const SUPABASE_URL = "https://pmhvieljthccnxgniqpy.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Zq6O-6DhBpiUl6xDBCbxag_NvuUGLPS";
+const FUNCTION_NAME = "nova-chat";
+
+let supabaseClient;
+let conversation = [];
+
+function setStatus(text, ready = false) {
+  label.textContent = text;
+  dot.classList.toggle("ready", ready);
+}
+
+function message(text, who, isError = false) {
+  $("#welcome")?.remove();
+  const element = document.createElement("div");
+  element.className = "message " + who + (isError ? " error" : "");
+  if (who === "agent") {
+    const heading = document.createElement("span");
+    heading.className = "label";
+    heading.textContent = "NOVA AI";
+    element.append(heading);
+  }
+  element.append(document.createTextNode(text));
+  chat.append(element);
+  chat.scrollTop = chat.scrollHeight;
+  return element;
+}
+
+async function getSupabase() {
+  if (!supabaseClient) {
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+    supabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    });
+  }
+
+  const { data, error } = await supabaseClient.auth.getSession();
+  if (error) throw error;
+
+  if (!data.session) {
+    const { error: signInError } = await supabaseClient.auth.signInAnonymously();
+    if (signInError) {
+      throw new Error("Anonim giriş açılamadı. Supabase Dashboard > Authentication > Sign In / Providers bölümünde Anonymous Sign-Ins özelliğini aç.");
+    }
+  }
+
+  return supabaseClient;
+}
+
+async function initialize() {
+  setStatus("Supabase'e bağlanıyor…");
+  try {
+    await getSupabase();
+    setStatus("Supabase oturumu hazır", true);
+  } catch (error) {
+    setStatus("Giriş ayarı gerekli");
+    console.error("Nova auth setup:", error);
+  }
+}
+
+$("#settings-open").onclick = () => dialog.showModal();
+$("#connection-open").onclick = () => dialog.showModal();
+
+document.querySelectorAll("[data-prompt]").forEach((button) => {
+  button.addEventListener("click", () => {
+    input.value = button.dataset.prompt;
+    input.focus();
+  });
+});
+
+input.addEventListener("input", () => {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 150) + "px";
+});
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = "";
+  input.style.height = "auto";
+  message(text, "user");
+  send.disabled = true;
+
+  const pending = message("Gemini yanıtı hazırlanıyor…", "agent");
+
+  try {
+    const client = await getSupabase();
+    const messages = [...conversation, { role: "user", content: text }].slice(-8);
+    const { data, error } = await client.functions.invoke(FUNCTION_NAME, {
+      body: { messages }
+    });
+
+    if (error) {
+      let detail = error.message || "Edge Function isteği başarısız.";
+      try {
+        const body = await error.context.json();
+        if (body?.error) detail = body.error;
+      } catch (_) {}
+      throw new Error(detail);
+    }
+
+    if (data?.error) throw new Error(data.error);
+    if (!data?.reply) throw new Error("Gemini boş yanıt döndürdü.");
+
+    pending.remove();
+    message(data.reply, "agent");
+    conversation = [...messages, { role: "model", content: data.reply }].slice(-8);
+    setStatus("Gemini bağlantısı çalışıyor", true);
+  } catch (error) {
+    pending.remove();
+    message(error.message || "Bağlantı kurulamadı.", "agent", true);
+    if (/Anonymous|anonim|authentication|JWT/i.test(error.message || "")) {
+      setStatus("Anonim giriş ayarı gerekli");
+    } else {
+      setStatus("Bağlantı hatası");
+    }
+  } finally {
+    send.disabled = false;
+    input.focus();
+  }
+});
+
+initialize();
