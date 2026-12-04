@@ -27,11 +27,23 @@
           <button id="settings-open" class="icon-btn" title="Bağlantı bilgileri">⚙</button>
         </div>
       </header>
+      <section class="server-panel" aria-labelledby="server-title">
+        <div class="server-panel-head">
+          <div>
+            <span class="overline">HOSTING CONTROL</span>
+            <h2 id="server-title">Sunucularım</h2>
+          </div>
+          <button id="refresh-servers" class="refresh-btn" type="button">↻ Yenile</button>
+        </div>
+        <p id="server-state" class="server-state">Hosting bağlantısı bekleniyor…</p>
+        <pre id="server-output" class="server-output">Sunucu bilgileri burada görüntülenecek.</pre>
+        <p class="server-note">Bu panel şu anda yalnızca sunucu listesini okur. Başlatma, durdurma ve dünya düzenleme henüz etkin değil.</p>
+      </section>
       <section class="chat" id="chat" aria-live="polite">
         <div class="welcome" id="welcome">
           <div class="welcome-mark">✦</div>
           <h2>Sunucunu sen anlat.<br><span>Birlikte çözelim.</span></h2>
-          <p>Gemini destekli Minecraft sunucu asistanı. Sunucu konsolu ve canlı kontrol bağlantısı henüz eklenmedi; Nova şu anda sohbet eder ve öneri verir.</p>
+          <p>Gemini destekli Minecraft asistanı. Hosting bağlantısı üzerinden sunucu listesini görüntüleyebilirsin.</p>
           <div class="suggestions">
             <button data-prompt="Paper ve Vanilla arasındaki farkları anlat.">Paper ve Vanilla farkları <b>↗</b></button>
             <button data-prompt="Minecraft sunucum için güvenli performans ayarları öner.">Performans ayarlarını incele <b>↗</b></button>
@@ -46,7 +58,7 @@
           <button id="send" type="submit" aria-label="Gönder">↑</button>
         </div>
       </form>
-      <p class="disclaimer">Bu sürüm sohbet ve öneri sağlar; sunucuda işlem yaptığını iddia etmez. Canlı sunucu bağlantısı ayrıca kurulacak.</p>
+      <p class="disclaimer">Sunucu işlemleri yalnızca açıkça etkinleştirilen ve güvenli biçimde doğrulanan özelliklerle yapılır.</p>
     </main>
   </div>
 
