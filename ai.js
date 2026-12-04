@@ -138,7 +138,10 @@ form.addEventListener("submit", async (event) => {
 
   try {
     const client = await getSupabase();
-    const messages = [...conversation, { role: "user", content: text }].slice(-8);
+    const safeHistory = conversation
+      .slice(-6)
+      .map((item) => ({ role: item.role, content: String(item.content || "").slice(0, 1450) }));
+    const messages = [...safeHistory, { role: "user", content: text.slice(0, 1450) }].slice(-8);
     const { data, error } = await client.functions.invoke(FUNCTION_NAME, {
       body: { messages }
     });
@@ -157,7 +160,7 @@ form.addEventListener("submit", async (event) => {
 
     pending.remove();
     message(data.reply, "agent");
-    conversation = [...messages, { role: "model", content: data.reply }].slice(-8);
+    conversation = [...messages, { role: "model", content: String(data.reply).slice(0, 1450) }].slice(-8);
     setStatus("Gemini bağlantısı çalışıyor", true);
   } catch (error) {
     pending.remove();
