@@ -63,11 +63,31 @@ async function getSupabase() {
 async function initialize() {
   setStatus("Supabase'e bağlanıyor…");
   try {
-    await getSupabase();
-    setStatus("Supabase oturumu hazır", true);
+    const client = await getSupabase();
+    setStatus("Supabase oturumu hazır; hosting kontrol ediliyor…", true);
+
+    // Safe read-only connection check; it does not change the server.
+    const { data, error } = await client.functions.invoke("mcfreehost-bridge", {
+      body: { action: "servers_list" }
+    });
+
+    if (error) {
+      let detail = error.message || "Hosting API isteği başarısız.";
+      try {
+        const body = await error.context.json();
+        if (body?.error) detail = body.error;
+      } catch (_) {}
+      throw new Error(detail);
+    }
+    if (data?.error) throw new Error(data.error);
+
+    message("mcfreehost API bağlantısı başarılı. Sunucu yanıtı:\\n" +
+      JSON.stringify(data?.result ?? data, null, 2), "agent");
+    setStatus("Hosting API bağlı", true);
   } catch (error) {
-    setStatus("Giriş ayarı gerekli");
-    console.error("Nova auth setup:", error);
+    setStatus("Bağlantı kontrolü başarısız");
+    message("Hosting bağlantı testi başarısız: " + (error.message || "Bilinmeyen hata"), "agent", true);
+    console.error("Nova connection check:", error);
   }
 }
 
